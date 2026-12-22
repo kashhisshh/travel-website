@@ -13,7 +13,7 @@ export interface PhotoCredit {
 export const photoCredits = credits as Record<string, PhotoCredit>;
 
 /** Path to a photograph. `full` for hero and scene layers, `card` for stop cards. */
-export function photo(slug: string, size: "full" | "card" | "small" = "card"): string {
+export function photo(slug: string, size: "full" | "card" = "card"): string {
   return `/photos/${size}/${slug}.jpg`;
 }
 

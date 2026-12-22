@@ -7,16 +7,16 @@ day-by-day route with real distances, riding times and sleeping altitudes.
 
 Two pages:
 
-- **`/`** — the climb. The scroll is the climb. Mountains stand on the left and on the right of the
-  frame, a road runs between them, and the rider holds the road in the middle. Scrolling slides both
-  masses downward, so the range you are in leaves at the bottom and the next one arrives from above;
-  the two sides travel at slightly different rates with a little sideways drift, which is what makes
-  the road feel like it winds. The photographs stay whole: each mass is a column of full-bleed plates
-  dissolving into one another through a soft gradient mask, and each mass fades into haze at its inner
-  edge so the corridor between them is distance rather than a seam. The place name, altitude and the
-  four pass cards all follow the climb, so the terrain changes with the location, Manali's green
-  valley at the start and Ladakh's bare brown at the end. The strip along the bottom is the altitude
-  profile of the whole route, with your position on it.
+- **`/`** — the climb. The scroll is the climb, and the scene is drawn rather than photographed:
+  mountains stand on the left and on the right, a road runs up the middle of the frame and recedes to
+  a point at the horizon, and the rider holds the road between them. Scrolling slides the ranges
+  downward, so the range you are in leaves at the bottom and the next one arrives from above. Each
+  side has three ranges at three depths — a pale far range, a sage middle, a dark pine near — moving
+  at different rates, with snow on the summits and rock on the faces; every shape is SVG drawn for
+  this site, no traced photographs and no textures. Kilometre markers stand at the road edge every
+  25 km with the distance from Manali on them, coming down the road toward you as you pass. The place
+  name, altitude and the four pass cards all follow the climb, and the strip along the bottom is the
+  altitude profile of the whole route with your position on it.
 
 No accounts, no bookings, no backend. Static pages, all data in the repository.
 
@@ -35,8 +35,8 @@ No accounts, no bookings, no backend. Static pages, all data in the repository.
 
 ## Photographs
 
-The parallax uses 640 px derivatives of the same files in `public/photos/small/` (736 KB for all
-sixteen), so the phone loads a fraction of the full-size images.
+The climb scene draws its own mountains in SVG; the photographs are used for the hero and the stop
+cards.
 
 Every photograph on the site is of the place it is labelled as, taken from
 [Wikimedia Commons](https://commons.wikimedia.org/) and used under the licence shown. There is no
@@ -151,12 +151,13 @@ app/
   planner/page.tsx   the planner (client component behind Suspense)
 components/
   Hero.tsx           the opening frame
-  RideScene.tsx      the scroll scene: parallax layers, HUD, pass callouts, altitude ribbon
+  AscentScene.tsx    the climb: drawn ranges, receding road, milestones, HUD, pass cards
+  RangeArt.tsx       the illustrated mountain bands
   Stops.tsx          stop cards with photographs, and the full route table
   PhotoCredits.tsx   the credits section, generated from lib/photo-credits.json
   Planner.tsx        day picker, sleeping-altitude chart, day cards, share link
   Bike.tsx           the motorcycle silhouette
-  Ridges.tsx         seeded ridgeline generator, used by the planner
+  BikeClimb.tsx      the rider and the motorcycle, drawn in SVG
 lib/
   route.ts           every stop, distance and altitude, with helpers
   plans.ts           the 6 to 10 day itineraries, built from route data

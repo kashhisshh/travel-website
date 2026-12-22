@@ -10,7 +10,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { BikeClimb } from "./BikeClimb";
-import { creditLine, photo } from "@/lib/photos";
+import { RangeBand, type RangeLayer } from "./RangeArt";
 import { ROUTE_LENGTH_KM, altitudeAtKm, passes, points } from "@/lib/route";
 
 const ROUTE = ROUTE_LENGTH_KM;
@@ -44,39 +44,6 @@ function roadX(t: number, side: "l" | "r") {
   return (top + (bottom - top) * f) * 100;
 }
 
-type Plate = { slug: string; size: "small" | "card" };
-
-/**
- * The two flanking ranges. Each is a column of whole photographs in route order
- * (Leh at the top of the column, Manali at the bottom) sliding downward as you
- * scroll, so the range you are in leaves at the bottom and the next arrives from
- * above. The column is clipped to the shape of the valley the road runs through.
- */
-const LEFT_PLATES: Plate[] = [
-  { slug: "leh", size: "card" },
-  { slug: "upshi", size: "card" },
-  { slug: "tanglang", size: "card" },
-  { slug: "pang", size: "card" },
-  { slug: "sarchu", size: "card" },
-  { slug: "baralacha", size: "card" },
-  { slug: "jispa", size: "card" },
-  { slug: "manali", size: "card" },
-];
-
-const RIGHT_PLATES: Plate[] = [
-  { slug: "highway", size: "card" },
-  { slug: "more", size: "card" },
-  { slug: "gata", size: "card" },
-  { slug: "surajtal", size: "card" },
-  { slug: "darcha", size: "card" },
-  { slug: "keylong", size: "card" },
-  { slug: "sissu", size: "card" },
-  { slug: "atal", size: "card" },
-];
-
-const softEdge =
-  "linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 24%, #000 76%, rgba(0,0,0,0) 100%)";
-
 /** How far in the valley walls come at the top of the frame: it opens upward to the sky. */
 const TOP_INNER = 0.27;
 
@@ -95,70 +62,95 @@ const HAZE_CLIP = `polygon(${(TOP_INNER - 0.07) * 100}% 0%, ${(1 - TOP_INNER + 0
   (EDGE_TOP - 0.1) * 100
 }% ${HORIZON * 100}%)`;
 
-function PlateArt({ plate, tint }: { plate: Plate; tint: string }) {
-  return (
-    <div
-      className="absolute inset-0 overflow-hidden"
-      style={{ maskImage: softEdge, WebkitMaskImage: softEdge }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={photo(plate.slug, plate.size)}
-        alt=""
-        className="h-full w-full object-cover"
-        loading="eager"
-        decoding="async"
-      />
-      <div className="absolute inset-0" style={{ background: tint }} />
-    </div>
-  );
-}
+const softEdge =
+  "linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 26%, #000 74%, rgba(0,0,0,0) 100%)";
 
-function Mass({
+const LAYERS: { key: RangeLayer; speed: number; bandVh: number; bands: number }[] = [
+  { key: "far", speed: 0.5, bandVh: 112, bands: 4 },
+  { key: "mid", speed: 0.74, bandVh: 108, bands: 4 },
+  { key: "near", speed: 1, bandVh: 104, bands: 4 },
+];
+
+/**
+ * One side of the valley: three drawn ranges, each a column of bands sliding
+ * downward at its own rate, all clipped to the shape of the valley the road
+ * runs through. Whole shapes, drawn flat, with snow and rock for character.
+ */
+function RangeColumn({
   side,
+  layer,
+  layerIndex,
   progress,
-  plates,
-  plateVh,
-  tint,
-  speed,
   reduced,
 }: {
   side: "left" | "right";
+  layer: (typeof LAYERS)[number];
+  layerIndex: number;
   progress: MotionValue<number>;
-  plates: Plate[];
-  plateVh: number;
-  tint: string;
-  /** Relative rate: the two ranges drift against each other so the climb is not a single slide. */
-  speed: number;
   reduced: boolean;
 }) {
-  const columnVh = plateVh * plates.length;
+  const columnVh = layer.bandVh * layer.bands;
   const travel = columnVh - 100;
-  const y = useTransform(progress, [0, 1], ["0vh", `${travel * speed}vh`]);
+  const y = useTransform(progress, [0, 1], ["0vh", `${travel * layer.speed}vh`]);
 
   return (
     <div
-      className="absolute inset-0 z-10 overflow-hidden"
+      className="absolute inset-0 overflow-hidden"
       style={{ clipPath: side === "left" ? LEFT_CLIP : RIGHT_CLIP }}
     >
       <motion.div
         style={reduced ? { height: `${columnVh}vh` } : { height: `${columnVh}vh`, y }}
         className="absolute inset-x-0 bottom-0"
       >
-        {plates.map((plate, i) => (
+        {Array.from({ length: layer.bands }, (_, i) => (
           <div
-            key={plate.slug}
+            key={i}
             className="absolute inset-x-0"
             style={{
-              top: `calc(${(i * 100) / plates.length}% - ${16 / plates.length}%)`,
-              height: `calc(${132 / plates.length}%)`,
+              top: `calc(${(i * 100) / layer.bands}% - ${14 / layer.bands}%)`,
+              height: `calc(${128 / layer.bands}%)`,
             }}
           >
-            <PlateArt plate={plate} tint={tint} />
+            <div
+              className="absolute inset-0"
+              style={{ maskImage: softEdge, WebkitMaskImage: softEdge }}
+            >
+              <RangeBand
+                seed={1301 * (layerIndex + 1) + i * 97 + (side === "left" ? 0 : 4111)}
+                side={side}
+                layer={layer.key}
+                className="h-full w-full"
+              />
+            </div>
           </div>
         ))}
       </motion.div>
     </div>
+  );
+}
+
+function Range({
+  side,
+  progress,
+  reduced,
+}: {
+  side: "left" | "right";
+  progress: MotionValue<number>;
+  reduced: boolean;
+}) {
+  return (
+    <>
+      {LAYERS.map((layer, i) => (
+        <RangeColumn
+          key={layer.key}
+          side={side}
+          layer={layer}
+          layerIndex={i}
+          progress={progress}
+          reduced={reduced}
+        />
+      ))}
+    </>
   );
 }
 
@@ -342,24 +334,8 @@ export function AscentScene() {
         <div className="absolute inset-0 bg-[radial-gradient(46%_26%_at_50%_34%,rgba(255,232,196,0.55)_0%,rgba(255,222,178,0.18)_55%,rgba(255,222,178,0)_100%)]" />
 
         {/* ranges on the left and on the right, sliding down as you climb */}
-        <Mass
-          side="left"
-          progress={scrollYProgress}
-          plates={LEFT_PLATES}
-          plateVh={92}
-          tint="rgba(30, 48, 62, 0.12)"
-          speed={1}
-          reduced={reduced}
-        />
-        <Mass
-          side="right"
-          progress={scrollYProgress}
-          plates={RIGHT_PLATES}
-          plateVh={92}
-          tint="rgba(52, 44, 34, 0.14)"
-          speed={0.88}
-          reduced={reduced}
-        />
+        <Range side="left" progress={scrollYProgress} reduced={reduced} />
+        <Range side="right" progress={scrollYProgress} reduced={reduced} />
 
         {/* the road, receding to the horizon */}
         <div className="pointer-events-none absolute inset-0 z-10">
@@ -494,7 +470,7 @@ export function AscentScene() {
         </div>
 
         <div className="num pointer-events-none absolute bottom-14 right-4 z-30 hidden text-[0.46rem] tracking-[0.12em] text-white/25 sm:right-8 sm:block">
-          PHOTOS {creditLine("highway")} AND OTHERS · CREDITS BELOW
+          MOUNTAINS DRAWN IN SVG FOR THIS SITE
         </div>
       </div>
     </section>
