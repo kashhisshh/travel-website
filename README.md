@@ -7,11 +7,13 @@ day-by-day route with real distances, riding times and sleeping altitudes.
 
 Two pages:
 
-- **`/`** — the ride. The scroll scene is photographic: eight real photographs of the highway
-  crossfade through one another, each one drifting and scaling as you pass through it, while the bike
-  holds the road, the HUD counts the kilometres and each of the four passes comes forward with its
-  height and a note. The strip along the bottom is the altitude profile of the whole route, with your
-  position on it.
+- **`/`** — the climb. The scroll scene is photographic and vertical: the road under the rider climbs
+  as you scroll, and three bands of mountain photographs — a far range, a mid range and the near
+  ground — sink past at different rates, so the depth comes from the parallax rather than from drawn
+  shapes. Each photograph dissolves into the next through a soft mask, which is what the haze between
+  ranges is. The rider holds the road with both wheels turning, the HUD counts altitude and
+  kilometres, and each of the four passes arrives as you cross it. The strip along the bottom is the
+  altitude profile of the whole route, with your position on it.
 - **`/`** also carries the whole route on a real map, with every stop marked and the line drawn
   through them.
 - **`/planner`** — pick 6 to 10 days and get the plan: each day's distance, estimated riding time,
@@ -34,6 +36,9 @@ No accounts, no bookings, no backend. Static pages, all data in the repository.
 ![The route on a map](public/preview-map.png)
 
 ## Photographs
+
+The parallax uses 640 px derivatives of the same files in `public/photos/small/` (736 KB for all
+sixteen), so the phone loads a fraction of the full-size images.
 
 Every photograph on the site is of the place it is labelled as, taken from
 [Wikimedia Commons](https://commons.wikimedia.org/) and used under the licence shown. There is no

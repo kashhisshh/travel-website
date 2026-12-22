@@ -249,3 +249,22 @@ body {
   box-shadow: 0 6px 18px -12px rgba(43, 36, 25, 0.6);
   font-size: 11px;
 }
+
+/* the rider's wheels, always turning */
+@keyframes bike-spin {
+  to { transform: rotate(360deg); }
+}
+
+.bike-wheel {
+  animation: bike-spin 1.05s linear infinite;
+  transform-box: view-box;
+  transform-origin: 58px 100px;
+}
+
+.bike-wheel-front {
+  transform-origin: 212px 100px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bike-wheel { animation: none; }
+}

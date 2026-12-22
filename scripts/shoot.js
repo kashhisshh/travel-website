@@ -33,7 +33,7 @@ async function shoot(page, name) {
   await shoot(page, "d-01-hero");
 
   const layout = await page.evaluate(() => {
-    const ride = document.querySelector('[aria-label="The ride, in one scroll"]');
+    const ride = document.querySelector('[aria-label^="The climb"]');
     const stops = document.querySelector("#stops");
     return {
       rideTop: ride ? ride.getBoundingClientRect().top + window.scrollY : 0,
@@ -115,7 +115,7 @@ async function shoot(page, name) {
   await shoot(page, "m-01-hero");
 
   const mLayout = await page.evaluate(() => {
-    const ride = document.querySelector('[aria-label="The ride, in one scroll"]');
+    const ride = document.querySelector('[aria-label^="The climb"]');
     const stops = document.querySelector("#stops");
     return {
       rideTop: ride ? ride.getBoundingClientRect().top + window.scrollY : 0,
