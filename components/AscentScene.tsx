@@ -17,13 +17,40 @@ const ROUTE = ROUTE_LENGTH_KM;
 const ALT_MIN = 1900;
 const ALT_MAX = 5400;
 
+/** Where the road meets the sky, as a fraction of the stage height. */
+const HORIZON = 0.34;
+/** How fast distance compresses. Bigger = the road feels longer. */
+const DEPTH = 0.07;
+/** Road edge at the horizon and at the bottom of the frame, as fractions of the width. */
+const EDGE_TOP = 0.475;
+const EDGE_BOTTOM = 0.335;
+
+/** 1 at the rider, shrinking toward the horizon. */
+function perspective(t: number) {
+  return 1 / (1 + Math.max(t, 0) * DEPTH);
+}
+
+/** Vertical position of a point `t` km up the road, in viewport height units (0-100). */
+function roadY(t: number) {
+  return (HORIZON + (1 - HORIZON) * perspective(t)) * 100;
+}
+
+/** Horizontal position of the left or right edge at `t` km up the road, in vw. */
+function roadX(t: number, side: "l" | "r") {
+  const y = HORIZON + (1 - HORIZON) * perspective(t);
+  const f = (y - HORIZON) / (1 - HORIZON);
+  const top = side === "l" ? EDGE_TOP : 1 - EDGE_TOP;
+  const bottom = side === "l" ? EDGE_BOTTOM : 1 - EDGE_BOTTOM;
+  return (top + (bottom - top) * f) * 100;
+}
+
 type Plate = { slug: string; size: "small" | "card" };
 
 /**
- * Each flanking mass is a column of whole photographs. The column is taller than
- * the screen and travels downward as you scroll, so the range you are in exits
- * at the bottom and the next one comes in from above. Top of the column is Leh,
- * bottom is Manali, so the climb reads in route order.
+ * The two flanking ranges. Each is a column of whole photographs in route order
+ * (Leh at the top of the column, Manali at the bottom) sliding downward as you
+ * scroll, so the range you are in leaves at the bottom and the next arrives from
+ * above. The column is clipped to the shape of the valley the road runs through.
  */
 const LEFT_PLATES: Plate[] = [
   { slug: "leh", size: "card" },
@@ -47,20 +74,26 @@ const RIGHT_PLATES: Plate[] = [
   { slug: "atal", size: "card" },
 ];
 
-/** The range seen through the corridor between the two near masses. */
-const FAR_PLATES: Plate[] = [
-  { slug: "tanglang", size: "small" },
-  { slug: "pang", size: "small" },
-  { slug: "baralacha", size: "small" },
-  { slug: "sissu", size: "small" },
-];
-
 const softEdge =
   "linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 24%, #000 76%, rgba(0,0,0,0) 100%)";
 
-/** Left and right masses fade into the haze at the corridor instead of ending on a line. */
-const CORRIDOR_MASK =
-  "linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.85) 26%, #000 44%, #000 56%, rgba(0,0,0,0.85) 74%, rgba(0,0,0,0) 100%)";
+/** How far in the valley walls come at the top of the frame: it opens upward to the sky. */
+const TOP_INNER = 0.27;
+
+/** The valley the road runs through: opens to the sky above the horizon, then follows the road. */
+const LEFT_CLIP = `polygon(0% 0%, ${TOP_INNER * 100}% 0%, ${EDGE_TOP * 100}% ${HORIZON * 100}%, ${
+  EDGE_BOTTOM * 100
+}% 100%, 0% 100%)`;
+const RIGHT_CLIP = `polygon(${(1 - TOP_INNER) * 100}% 0%, 100% 0%, 100% 100%, ${
+  (1 - EDGE_BOTTOM) * 100
+}% 100%, ${(1 - EDGE_TOP) * 100}% ${HORIZON * 100}%)`;
+
+/** A band of haze sitting just inside each valley wall, so the join is air rather than a cut. */
+const HAZE_CLIP = `polygon(${(TOP_INNER - 0.07) * 100}% 0%, ${(1 - TOP_INNER + 0.07) * 100}% 0%, ${
+  (1 - EDGE_TOP + 0.1) * 100
+}% ${HORIZON * 100}%, ${(1 - EDGE_BOTTOM + 0.12) * 100}% 100%, ${(EDGE_BOTTOM - 0.12) * 100}% 100%, ${
+  (EDGE_TOP - 0.1) * 100
+}% ${HORIZON * 100}%)`;
 
 function PlateArt({ plate, tint }: { plate: Plate; tint: string }) {
   return (
@@ -95,24 +128,21 @@ function Mass({
   plates: Plate[];
   plateVh: number;
   tint: string;
-  /** Relative rate: the two masses drift against each other so the road reads as winding. */
+  /** Relative rate: the two ranges drift against each other so the climb is not a single slide. */
   speed: number;
   reduced: boolean;
 }) {
   const columnVh = plateVh * plates.length;
   const travel = columnVh - 100;
   const y = useTransform(progress, [0, 1], ["0vh", `${travel * speed}vh`]);
-  const x = useTransform(progress, (p) =>
-    `${Math.sin(p * Math.PI * 2.1 + (side === "left" ? 0 : Math.PI)) * 1.6}vw`
-  );
+
   return (
     <div
-      className={`absolute inset-y-0 z-10 w-[58%] overflow-hidden ${
-        side === "left" ? "left-0 mass-mask-l" : "right-0 mass-mask-r"
-      }`}
+      className="absolute inset-0 z-10 overflow-hidden"
+      style={{ clipPath: side === "left" ? LEFT_CLIP : RIGHT_CLIP }}
     >
       <motion.div
-        style={reduced ? { height: `${columnVh}vh` } : { height: `${columnVh}vh`, y, x }}
+        style={reduced ? { height: `${columnVh}vh` } : { height: `${columnVh}vh`, y }}
         className="absolute inset-x-0 bottom-0"
       >
         {plates.map((plate, i) => (
@@ -132,39 +162,83 @@ function Mass({
   );
 }
 
-function FarRange({
+/** A kilometre marker standing at the edge of the road, moving down as you pass it. */
+function Milestone({
   progress,
+  km,
+  side,
   reduced,
 }: {
   progress: MotionValue<number>;
+  km: number;
+  side: "l" | "r";
   reduced: boolean;
 }) {
-  const columnVh = 88 * FAR_PLATES.length;
-  const y = useTransform(progress, [0, 1], ["0vh", `${(columnVh - 100) * 0.3}vh`]);
+  const t = (p: number) => km - Math.min(Math.max(p, 0), 1) * ROUTE;
+
+  const x = useTransform(progress, (p) => `${roadX(t(p), side)}vw`);
+  const y = useTransform(progress, (p) => `${roadY(t(p))}svh`);
+  const scale = useTransform(progress, (p) => 0.18 + 0.82 * perspective(t(p)));
+  const opacity = useTransform(progress, (p) => {
+    const d = t(p);
+    if (d < -1.5) return 0;
+    const yv = roadY(d) / 100;
+    const nearHorizon = Math.min(1, (yv - HORIZON) / 0.1);
+    return Math.max(0, Math.min(1, nearHorizon));
+  });
 
   return (
-    <div
-      className="absolute inset-y-0 left-0 z-0 w-full"
-      style={{ maskImage: CORRIDOR_MASK, WebkitMaskImage: CORRIDOR_MASK }}
+    <motion.div
+      style={reduced ? { opacity: 0 } : { x, y, scale, opacity }}
+      className="pointer-events-none absolute left-0 top-0 z-20"
     >
-      <motion.div
-        style={reduced ? { height: `${columnVh}vh` } : { height: `${columnVh}vh`, y }}
-        className="absolute inset-x-0 bottom-0"
-      >
-        {FAR_PLATES.map((plate, i) => (
-          <div
-            key={plate.slug}
-            className="absolute inset-x-0"
-            style={{
-              top: `calc(${(i * 100) / FAR_PLATES.length}% - ${16 / FAR_PLATES.length}%)`,
-              height: `calc(${132 / FAR_PLATES.length}%)`,
-            }}
-          >
-            <PlateArt plate={plate} tint="rgba(158, 186, 208, 0.34)" />
+      <div className="-translate-x-1/2 -translate-y-full">
+        <div className="flex flex-col items-center">
+          <div className="rounded-[2px] border border-white/45 bg-[#f3ece0]/85 px-2 py-1 shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+            <span className="num text-[13px] font-semibold leading-none text-[#1b1f26]">{km}</span>
           </div>
-        ))}
-      </motion.div>
-    </div>
+          <div className="h-3 w-[2px] bg-white/45" />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+/** One dash of the centre line, spaced on the road and flowing toward the rider. */
+function Dash({
+  progress,
+  index,
+  spacing,
+  reduced,
+}: {
+  progress: MotionValue<number>;
+  index: number;
+  spacing: number;
+  reduced: boolean;
+}) {
+  const at = (p: number) => {
+    const phase = (Math.min(Math.max(p, 0), 1) * ROUTE) % spacing;
+    return index * spacing - phase;
+  };
+
+  const x = useTransform(progress, (p) => `${(roadX(at(p), "l") + roadX(at(p), "r")) / 2}vw`);
+  const y = useTransform(progress, (p) => `${roadY(at(p))}svh`);
+  const height = useTransform(progress, (p) => `${1.9 * perspective(at(p)) + 0.15}svh`);
+  const width = useTransform(
+    progress,
+    (p) => `${Math.max(0.18, (roadX(at(p), "r") - roadX(at(p), "l")) * 0.016)}vw`
+  );
+  const opacity = useTransform(progress, (p) => {
+    const d = at(p);
+    const yv = roadY(d) / 100;
+    return Math.max(0, Math.min(0.85, (yv - HORIZON) / 0.08));
+  });
+
+  return (
+    <motion.div
+      style={reduced ? { opacity: 0 } : { x, y, height, width, opacity }}
+      className="pointer-events-none absolute left-0 top-0 z-20 -translate-x-1/2 rounded-[1px] bg-[#f6e6c8]"
+    />
   );
 }
 
@@ -203,6 +277,10 @@ function Hud({ progress }: { progress: MotionValue<number> }) {
   );
 }
 
+const DASHES = 34;
+const DASH_SPACING = 3;
+const MILESTONES = Array.from({ length: 18 }, (_, i) => i * 25);
+
 export function AscentScene() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -232,9 +310,8 @@ export function AscentScene() {
 
   const pass = callout.index === null ? null : passes[callout.index];
   const calloutScale = useTransform(scrollYProgress, [0, 1], [1.03, 0.98]);
-  const lean = useTransform(scrollYProgress, (p) => Math.sin(p * Math.PI * 13) * 5);
-  const bob = useTransform(scrollYProgress, (p) => Math.sin(p * Math.PI * 26) * 1.6);
-  const dash = useTransform(scrollYProgress, (p) => -(p * 3400));
+  const lean = useTransform(scrollYProgress, (p) => Math.sin(p * Math.PI * 13) * 4);
+  const bob = useTransform(scrollYProgress, (p) => Math.sin(p * Math.PI * 26) * 1.4);
 
   const profile = useMemo(() => {
     let d = "";
@@ -260,14 +337,11 @@ export function AscentScene() {
       aria-label="The climb from Manali to Leh, in one scroll"
     >
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden">
-        {/* sky */}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,#0c1828_0%,#1d3d59_26%,#5486ac_56%,#a7c4d4_80%,#d6ded7_100%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(120%_60%_at_70%_72%,rgba(255,214,160,0.22)_0%,rgba(255,214,160,0)_62%)]" />
+        {/* sky, and the light where the road disappears */}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,#2a6c9c_0%,#4b8cb4_20%,#7fb3cf_46%,#b3cdd8_74%,#e2e7dd_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(46%_26%_at_50%_34%,rgba(255,232,196,0.55)_0%,rgba(255,222,178,0.18)_55%,rgba(255,222,178,0)_100%)]" />
 
-        {/* the range you can see between the two near masses */}
-        <FarRange progress={scrollYProgress} reduced={reduced} />
-
-        {/* mountains on the left and on the right, sliding down as you climb */}
+        {/* ranges on the left and on the right, sliding down as you climb */}
         <Mass
           side="left"
           progress={scrollYProgress}
@@ -287,47 +361,83 @@ export function AscentScene() {
           reduced={reduced}
         />
 
-        {/* haze in the corridor, so the road sits in the gap between the masses */}
-        <div className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(90deg,rgba(190,214,232,0)_0%,rgba(190,214,232,0.1)_44%,rgba(214,228,236,0.14)_50%,rgba(190,214,232,0.1)_56%,rgba(190,214,232,0)_100%)] mix-blend-screen" />
-
-        {/* the road between them */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[22svh]">
-          <svg viewBox="0 0 1200 200" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
+        {/* the road, receding to the horizon */}
+        <div className="pointer-events-none absolute inset-0 z-10">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
             <defs>
-              <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#35373c" />
-                <stop offset="45%" stopColor="#212327" />
-                <stop offset="100%" stopColor="#111316" />
+              <linearGradient id="asphalt" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stopColor="#3b3f46" />
+                <stop offset="55%" stopColor="#2c2f35" />
+                <stop offset="100%" stopColor="#767a82" />
+              </linearGradient>
+              <linearGradient id="edgeFade" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stopColor="rgba(255,242,220,0.5)" />
+                <stop offset="70%" stopColor="rgba(255,242,220,0.22)" />
+                <stop offset="100%" stopColor="rgba(255,242,220,0)" />
               </linearGradient>
             </defs>
-            <path d="M 0 118 L 1200 34 L 1200 128 L 0 190 Z" fill="url(#asphalt)" />
-            <path d="M 0 118 L 1200 34" stroke="rgba(255,242,220,0.45)" strokeWidth="2.5" />
-            <path d="M 0 190 L 1200 128" stroke="rgba(255,242,220,0.12)" strokeWidth="2" />
-            <motion.path
-              d="M 0 154 L 1200 81"
-              stroke="rgba(255,206,150,0.6)"
-              strokeWidth="3"
-              strokeDasharray="30 38"
-              style={reduced ? undefined : { strokeDashoffset: dash }}
+            <path
+              d={`M ${EDGE_TOP * 100} ${HORIZON * 100} L ${(1 - EDGE_TOP) * 100} ${HORIZON * 100} L ${
+                (1 - EDGE_BOTTOM) * 100
+              } 100 L ${EDGE_BOTTOM * 100} 100 Z`}
+              fill="url(#asphalt)"
+            />
+            <path
+              d={`M ${EDGE_TOP * 100} ${HORIZON * 100} L ${EDGE_BOTTOM * 100} 100`}
+              stroke="url(#edgeFade)"
+              strokeWidth="1.4"
+              fill="none"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d={`M ${(1 - EDGE_TOP) * 100} ${HORIZON * 100} L ${(1 - EDGE_BOTTOM) * 100} 100`}
+              stroke="url(#edgeFade)"
+              strokeWidth="1.4"
+              fill="none"
+              vectorEffect="non-scaling-stroke"
             />
           </svg>
         </div>
 
-        {/* the rider, between the masses */}
-        <div className="absolute bottom-[9svh] left-[34%] z-30 sm:left-[38%]">
+        {/* haze where each range meets the road, so the join is air and not a cut */}
+        <div
+          className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(90deg,rgba(214,228,238,0.34)_0%,rgba(214,228,238,0)_16%,rgba(214,228,238,0)_84%,rgba(214,228,238,0.34)_100%)]"
+          style={{
+            clipPath: HAZE_CLIP,
+          }}
+        />
+
+        {/* centre line and kilometre markers */}
+        {!reduced &&
+          Array.from({ length: DASHES }, (_, i) => (
+            <Dash key={`dash-${i}`} progress={scrollYProgress} index={i} spacing={DASH_SPACING} reduced={reduced} />
+          ))}
+        {!reduced &&
+          MILESTONES.map((km, i) => (
+            <Milestone
+              key={`km-${km}`}
+              progress={scrollYProgress}
+              km={km}
+              side={i % 2 === 0 ? "l" : "r"}
+              reduced={reduced}
+            />
+          ))}
+
+        {/* the rider, on the centre line */}
+        <div className="absolute bottom-[7svh] left-1/2 z-20 -translate-x-1/2">
           <div style={{ transform: "rotate(-4deg)" }}>
             <motion.div style={reduced ? undefined : { rotate: lean, y: bob }} className="origin-bottom">
               <BikeClimb
                 reduced={reduced}
-                className="w-[clamp(132px,19vw,214px)] drop-shadow-[0_18px_30px_rgba(0,0,0,0.6)]"
+                className="w-[clamp(136px,18vw,204px)] drop-shadow-[0_18px_30px_rgba(0,0,0,0.6)]"
               />
             </motion.div>
           </div>
         </div>
 
         {/* depth: keeps the type readable */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[50%] bg-[linear-gradient(180deg,rgba(6,12,20,0.62)_0%,rgba(6,12,20,0.24)_44%,rgba(6,12,20,0.04)_78%,transparent_100%)]" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[24%] bg-[linear-gradient(0deg,rgba(6,10,16,0.86)_0%,rgba(6,10,16,0.3)_58%,transparent_100%)]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[46%] bg-[linear-gradient(180deg,rgba(6,12,20,0.5)_0%,rgba(6,12,20,0.24)_44%,rgba(6,12,20,0.04)_78%,transparent_100%)]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[22%] bg-[linear-gradient(0deg,rgba(6,10,16,0.86)_0%,rgba(6,10,16,0.3)_58%,transparent_100%)]" />
 
         <Hud progress={scrollYProgress} />
 
@@ -339,7 +449,7 @@ export function AscentScene() {
         {/* the pass you are crossing */}
         <motion.div
           style={{ opacity: callout.opacity, scale: calloutScale }}
-          className="pointer-events-none absolute bottom-[46%] left-4 z-30 w-[min(30rem,86vw)] origin-left sm:left-8"
+          className="pointer-events-none absolute bottom-[44%] left-4 z-30 w-[min(26rem,80vw)] origin-left sm:left-8"
         >
           {pass && (
             <div key={pass.id} className="callout-in relative -mx-2 -my-2 px-2 py-2">
@@ -348,7 +458,7 @@ export function AscentScene() {
                 <div className="num text-[0.6rem] tracking-[0.26em] text-[#ffd9b8]">
                   PASS {String(passes.indexOf(pass) + 1).padStart(2, "0")} / 04
                 </div>
-                <div className="display mt-1 text-[clamp(1.7rem,6vw,3.2rem)] text-white">{pass.name}</div>
+                <div className="display mt-1 text-[clamp(1.6rem,5vw,2.8rem)] text-white">{pass.name}</div>
                 <div className="num mt-1 text-[0.76rem] text-white/80">
                   {pass.altitude.toLocaleString("en-IN")} m · summit
                 </div>
