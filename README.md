@@ -7,11 +7,9 @@ day-by-day route with real distances, riding times and sleeping altitudes.
 
 Two pages:
 
-- **`/`** — the ride. The scroll scene is photographic: eight real photographs of the highway
-  crossfade through one another, each one drifting and scaling as you pass through it, while the bike
-  holds the road, the HUD counts the kilometres and each of the four passes comes forward with its
-  height and a note. The strip along the bottom is the altitude profile of the whole route, with your
-  position on it.
+- **`/`** — the ride. As you scroll, the mountains pan past in three parallax layers, the bike holds
+  the road, the HUD counts the kilometres, and each of the four passes announces itself as you reach
+  it. The strip along the bottom is the altitude profile of the whole route, with your position on it.
 - **`/`** also carries the whole route on a real map, with every stop marked and the line drawn
   through them.
 - **`/planner`** — pick 6 to 10 days and get the plan: each day's distance, estimated riding time,
@@ -28,43 +26,10 @@ No accounts, no bookings, no backend. Static pages, all data in the repository.
 - Tailwind CSS for layout, a small amount of hand-written CSS for the artwork
 - Framer Motion for the scroll-linked parallax and the day-to-day transitions
 - Leaflet + OpenStreetMap tiles for the inline map (no API key)
-- The motorcycle is a hand-drawn SVG silhouette. Everything else that moves is a photograph, used
-  under the licences listed further down.
+- All artwork is SVG drawn for this project (ridgelines are generated from a seeded function, the
+  bike is a hand-drawn silhouette). No photographs, nothing borrowed.
 
 ![The route on a map](public/preview-map.png)
-
-## Photographs
-
-Every photograph on the site is of the place it is labelled as, taken from
-[Wikimedia Commons](https://commons.wikimedia.org/) and used under the licence shown. There is no
-stock filler and no image that "looks like" the Himalayas without being there. The credit line is on
-the page itself, under the stop cards and in the credits section at the foot of `/`.
-
-| File | Original | Photographer | Licence |
-| --- | --- | --- | --- |
-| `highway.jpg` | Varaha River bend Lahaul Leh–Manali Highway.jpg | Lianguanlun | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
-| `manali.jpg` | Mountain valleys in Manali, Himachal Pradesh, India (2015).jpg | TANYASHUKLA | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `atal.jpg` | Atal Tunnel 01.jpg | Jagseer S Sidhu | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `sissu.jpg` | Wildflowers Mountains Sissu Lahaul Jul19 D72 10447.jpg | Timothy Gonsalves | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `keylong.jpg` | East Keylong Lahaul Himachal Oct22 A7C 04661.jpg | Timothy A. Gonsalves | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `jispa.jpg` | Bhaga Jispa Upstream Lahaul Himachal Oct20 D72 18317.jpg | Timothy A. Gonsalves | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `darcha.jpg` | Bhaga River Darcha Gemur Lahaul Jun24 A7CR 00231.jpg | Timothy A. Gonsalves | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `baralacha.jpg` | Baralacha La towards Leh Jul19 D72 10848.jpg | Timothy Gonsalves | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `sarchu.jpg` | Sarchu 1.jpg | Jen | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
-| `gata.jpg` | River Tsarap From The Gata Loops.jpg | Soumen Gomes | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `pang.jpg` | Desert View Near Pang Ladakh-3.jpg | Lalitgupta isgec | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-| `more.jpg` | More Plains (31043423400).jpg | Ibn Batoota | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) |
-| `tanglang.jpg` | Tanglang La.jpg | Wolfgang Maehr | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) |
-| `upshi.jpg` | Upshi (village).jpg | Beefy SAFC | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
-| `leh.jpg` | Homes Below Leh Palace (48976059307).jpg | Chris Hunkeler from Carlsbad, California, USA | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0) |
-| `surajtal.jpg` | Suraj Tal Lahaul Himachal Jul16 D32 13220.jpg | Timothy Gonsalves | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
-
-They are resized to 1800 px wide for the scroll scene and 900 px for the cards; nothing else about
-them was changed. `scripts/fetch-photos.py` is the script that pulled them and wrote
-`lib/photo-credits.json`, which is what the credits on the page are generated from.
-
-If you have ridden this road and want your own photographs on it, send them over: swapping one in is
-a file and one line in `lib/photos.ts`.
 
 ## The map
 
@@ -149,16 +114,13 @@ app/
 components/
   Hero.tsx           the opening frame
   RideScene.tsx      the scroll scene: parallax layers, HUD, pass callouts, altitude ribbon
-  Stops.tsx          stop cards with photographs, and the full route table
-  PhotoCredits.tsx   the credits section, generated from lib/photo-credits.json
+  Stops.tsx          stop cards and the full route table
   Planner.tsx        day picker, sleeping-altitude chart, day cards, share link
+  Ridges.tsx         seeded ridgeline generator and the small stop posters
   Bike.tsx           the motorcycle silhouette
-  Ridges.tsx         seeded ridgeline generator, used by the planner
 lib/
   route.ts           every stop, distance and altitude, with helpers
   plans.ts           the 6 to 10 day itineraries, built from route data
-  photos.ts          which photograph belongs to which stop, and the credit helpers
-  photo-credits.json title, author and licence for every photograph used
 ```
 
 Plans are generated from the same stop table the rest of the site uses, so a day's distance is

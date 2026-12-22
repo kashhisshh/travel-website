@@ -6,6 +6,3 @@ out
 next-env.d.ts
 .vercel
 tsconfig.tsbuildinfo
-
-# raw downloads; the resized copies in public/photos/full and /card are what ships
-public/photos/*.jpg

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 import {
   motion,
@@ -10,29 +9,53 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { Bike } from "./Bike";
-import { photo, creditLine } from "@/lib/photos";
+import { Ridge } from "./Ridges";
 import { ROUTE_LENGTH_KM, altitudeAtKm, passes, points } from "@/lib/route";
 
 const ROUTE = ROUTE_LENGTH_KM;
 const ALT_MIN = 1900;
 const ALT_MAX = 5400;
 
-/** One photograph per stretch of road, in order. */
-const SEGMENTS: { slug: string; from: number; to: number; alt: string }[] = [
-  { slug: "manali", from: 0, to: 41, alt: "The Kullu valley below Manali" },
-  { slug: "sissu", from: 41, to: 93, alt: "Wildflowers and peaks at Sissu in Lahaul" },
-  { slug: "jispa", from: 93, to: 146, alt: "The Bhaga river running past Jispa" },
-  { slug: "baralacha", from: 146, to: 179, alt: "The road over Baralacha La" },
-  { slug: "sarchu", from: 179, to: 255, alt: "Tent camps on the plain at Sarchu" },
-  { slug: "pang", from: 255, to: 321, alt: "Desert ridges near Pang in Ladakh" },
-  { slug: "tanglang", from: 321, to: 380, alt: "Rock and snow at Tanglang La" },
-  { slug: "leh", from: 380, to: ROUTE, alt: "The rooftops of Leh below the palace" },
-];
-
 function placeAt(km: number) {
   let last = points[0];
   for (const p of points) if (p.km <= km) last = p;
   return last;
+}
+
+function Stars() {
+  const stars = useMemo(() => {
+    let s = 7717;
+    const rnd = () => {
+      s = (s * 16807) % 2147483647;
+      return (s - 1) / 2147483646;
+    };
+    return Array.from({ length: 52 }, () => ({
+      left: rnd() * 100,
+      top: rnd() * 46,
+      size: rnd() * 1.7 + 0.5,
+      delay: rnd() * 6,
+      opacity: rnd() * 0.55 + 0.12,
+    }));
+  }, []);
+
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-[52%]">
+      {stars.map((s, i) => (
+        <span
+          key={i}
+          className="twinkle absolute rounded-full bg-white"
+          style={{
+            left: `${s.left}%`,
+            top: `${s.top}%`,
+            width: s.size,
+            height: s.size,
+            opacity: s.opacity,
+            animationDelay: `${s.delay}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 function Hud({ progress }: { progress: MotionValue<number> }) {
@@ -50,73 +73,49 @@ function Hud({ progress }: { progress: MotionValue<number> }) {
 
   return (
     <div className="pointer-events-none absolute left-4 top-4 z-30 sm:left-8 sm:top-8">
-      <div className="eyebrow on-photo mb-2 flex items-center gap-2 text-[0.58rem]">
-        <span className="inline-block h-[1px] w-6 bg-[#ffb27a]" />
+      <div className="eyebrow mb-2 flex items-center gap-2 text-[0.58rem]">
+        <span className="inline-block h-[1px] w-6 bg-ember" />
         NH 3 · Manali to Leh
       </div>
       <div className="flex items-baseline gap-2">
-        <span className="num text-[clamp(2.4rem,8vw,5rem)] font-medium leading-none text-white drop-shadow-[0_3px_22px_rgba(6,10,16,0.65)]">
+        <span className="num text-[clamp(2.4rem,8vw,5rem)] font-medium leading-none text-ice">
           {String(state.km).padStart(3, "0")}
         </span>
-        <span className="num text-[0.65rem] text-white/60">KM</span>
+        <span className="num text-[0.65rem] text-frost/70">KM</span>
       </div>
-      <div className="display mt-1 text-[clamp(1rem,4vw,1.8rem)] text-white drop-shadow-[0_3px_22px_rgba(6,10,16,0.65)]">
-        {state.place}
-      </div>
+      <div className="display mt-2 text-[clamp(1rem,4vw,1.8rem)] text-ice">{state.place}</div>
       <div className="num mt-1 flex items-baseline gap-2 text-[clamp(0.75rem,2.4vw,0.95rem)]">
-        <span className="text-white/75">{state.alt.toLocaleString("en-IN")} m</span>
-        {high && <span className="ml-2 text-[0.7em] tracking-[0.16em] text-[#ffd9b8]">THIN AIR</span>}
+        <span className="text-frost">{state.alt.toLocaleString("en-IN")} m</span>
+        {high && <span className="ml-2 text-[0.7em] tracking-[0.16em] text-ember">THIN AIR</span>}
       </div>
     </div>
   );
 }
 
-function PhotoLayer({
-  progress,
-  slug,
-  from,
-  to,
-  index,
-  alt,
-}: {
-  progress: MotionValue<number>;
-  slug: string;
-  from: number;
-  to: number;
-  index: number;
-  alt: string;
-}) {
-  const a = from / ROUTE;
-  const b = to / ROUTE;
-  const edge = 0.014;
-
-  const opacity = useTransform(
-    progress,
-    index === 0
-      ? [b - edge, b + edge]
-      : index === SEGMENTS.length - 1
-        ? [a - edge, a + edge]
-        : [a - edge, a + edge, b - edge, b + edge],
-    index === 0 ? [1, 0] : index === SEGMENTS.length - 1 ? [0, 1] : [0, 1, 1, 0],
-  );
-
-  const scale = useTransform(progress, [a, b], [1.16, 1.03]);
-  const y = useTransform(progress, [a, b], ["-3%", "3%"]);
-  const x = useTransform(progress, [a, b], [index % 2 ? "1.5%" : "-1.5%", index % 2 ? "-1.5%" : "1.5%"]);
-
+function PassCallout({ pass, opacity }: { pass: (typeof passes)[number] | null; opacity: number }) {
   return (
-    <motion.div style={{ opacity }} className="absolute inset-0">
-      <motion.div style={{ scale, y, x }} className="absolute inset-0">
-        <Image
-          src={photo(slug, "full")}
-          alt={alt}
-          fill
-          priority={index < 2}
-          sizes="100vw"
-          className="object-cover"
-        />
-      </motion.div>
-    </motion.div>
+    <div
+      style={{ opacity }}
+      className="pointer-events-none absolute bottom-[38%] left-4 z-20 max-w-[min(26rem,74vw)] transition-opacity duration-300 sm:left-8"
+      aria-hidden={opacity === 0}
+    >
+      {pass && (
+        <div key={pass.id} className="callout-in">
+          <div className="num text-[0.62rem] tracking-[0.26em] text-ember drop-shadow-[0_1px_6px_rgba(247,241,230,0.9)]">
+            PASS {String(passes.indexOf(pass) + 1).padStart(2, "0")} / 04
+          </div>
+          <div className="display mt-1 text-[clamp(1.8rem,6.4vw,3.4rem)] text-ice drop-shadow-[0_2px_18px_rgba(0,0,0,0.9)]">
+            {pass.name}
+          </div>
+          <div className="num mt-1 text-[0.8rem] text-frost drop-shadow-[0_1px_10px_rgba(0,0,0,0.9)]">
+            {pass.altitude.toLocaleString("en-IN")} m
+          </div>
+          <p className="mt-2 max-w-xs rounded-lg bg-ink/55 px-2 py-1 text-[0.76rem] leading-relaxed text-ice/85 backdrop-blur-[2px]">
+            {pass.note}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -125,6 +124,21 @@ export function RideScene() {
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ["start start", "end end"],
+  });
+
+  // ridge layers: 200%, 250% and 300% wide, each panning a different distance
+  const farX = useTransform(scrollYProgress, [0, 1], ["0%", "-38%"]);
+  const midX = useTransform(scrollYProgress, [0, 1], ["0%", "-54%"]);
+  const nearX = useTransform(scrollYProgress, [0, 1], ["0%", "-66%"]);
+  const farY = useTransform(scrollYProgress, [0, 1], ["0%", "6%"]);
+  const midY = useTransform(scrollYProgress, [0, 1], ["0%", "3%"]);
+
+  const sunX = useTransform(scrollYProgress, [0, 1], ["18%", "58%"]);
+  const sunY = useTransform(scrollYProgress, [0, 0.55, 1], ["58%", "44%", "52%"]);
+  const dusk = useTransform(scrollYProgress, [0.5, 1], [0, 0.6]);
+  const cold = useTransform(scrollYProgress, (p) => {
+    const alt = altitudeAtKm(Math.min(Math.max(p, 0), 1) * ROUTE);
+    return Math.max(0, Math.min(1, (alt - 3600) / 1500)) * 0.3;
   });
 
   const [early, setEarly] = useState(true);
@@ -151,17 +165,13 @@ export function RideScene() {
     setCallout((prev) => (prev.index === index && prev.opacity === opacity ? prev : { index, opacity }));
   });
 
-  // the rider comes forward as the ride goes on
-  const bikeScale = useTransform(scrollYProgress, [0, 1], [0.82, 1.28]);
-  const bikeX = useTransform(scrollYProgress, [0, 1], ["-6%", "6%"]);
-
   const profile = useMemo(() => {
     let d = "";
     for (let km = 0; km <= ROUTE; km += 2) {
       const alt = altitudeAtKm(km);
-      const px = (km / ROUTE) * 1000;
-      const py = 34 - ((alt - ALT_MIN) / (ALT_MAX - ALT_MIN)) * 30;
-      d += `${km === 0 ? "M" : "L"} ${px.toFixed(1)} ${py.toFixed(1)} `;
+      const x = (km / ROUTE) * 1000;
+      const y = 34 - ((alt - ALT_MIN) / (ALT_MAX - ALT_MIN)) * 30;
+      d += `${km === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)} `;
     }
     return d.trim();
   }, []);
@@ -172,73 +182,102 @@ export function RideScene() {
     return `${((34 - ((alt - ALT_MIN) / (ALT_MAX - ALT_MIN)) * 30) / 38) * 100}%`;
   });
 
-  const pass = callout.index === null ? null : passes[callout.index];
-  const calloutScale = useTransform(scrollYProgress, [0, 1], [1.06, 0.94]);
-
   return (
-    <section ref={sectionRef} className="relative h-[420vh] bg-night" aria-label="The ride, in one scroll">
+    <section ref={sectionRef} className="relative h-[380vh] bg-ink" aria-label="The ride, in one scroll">
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden">
-        {SEGMENTS.map((s, i) => (
-          <PhotoLayer key={s.slug} progress={scrollYProgress} slug={s.slug} from={s.from} to={s.to} index={i} alt={s.alt} />
-        ))}
+        {/* sky */}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,#6ba3c9_0%,#8fbcd6_24%,#b4d2de_46%,#d6e0d6_66%,#efe0c2_84%,#f7dcb4_100%)]" />
+        <Stars />
 
-        {/* depth: a vignette that holds the type and the road */}
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(8,14,22,0.55)_0%,rgba(8,14,22,0.1)_28%,rgba(8,14,22,0.05)_55%,rgba(8,14,22,0.55)_82%,rgba(8,14,22,0.9)_100%)]" />
+        {/* sun behind the ridges */}
+        <motion.div
+          style={{ left: sunX, top: sunY }}
+          className="pointer-events-none absolute h-[46vh] w-[46vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,240,205,0.9),rgba(255,205,140,0.4)_40%,transparent_68%)]"
+        />
+        <motion.div
+          style={{ left: sunX, top: sunY }}
+          className="pointer-events-none absolute h-[7vh] w-[7vh] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#fff6e2] opacity-95 blur-[1px]"
+        />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[64%] bg-[linear-gradient(180deg,rgba(8,14,22,0.68)_0%,rgba(8,14,22,0.34)_38%,rgba(8,14,22,0.10)_72%,transparent_100%)]" />
+        {/* cold, high-altitude wash */}
+        <motion.div style={{ opacity: cold }} className="pointer-events-none absolute inset-0 bg-[#dceaf5]" />
+        <motion.div
+          style={{ opacity: dusk }}
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,214,170,0.15)_0%,rgba(226,168,120,0.35)_55%,rgba(178,110,70,0.45)_100%)]"
+        />
+
+        {/* ridges, panning at different speeds */}
+        <motion.div
+          style={{ x: farX, y: farY }}
+          className="absolute bottom-[15%] left-0 h-[54%] w-[200%] opacity-80"
+        >
+          <Ridge
+            id="ride-far"
+            spec={{ seed: 91, peaks: 16, width: 2400, height: 0.6, base: 0.18, jag: 0.05 }}
+            fill="#a7bfd0"
+            snow={0.3}
+            fit="slice"
+            className="h-full w-full"
+          />
+        </motion.div>
+        <motion.div
+          style={{ x: midX, y: midY }}
+          className="absolute bottom-[15%] left-0 h-[40%] w-[250%]"
+        >
+          <Ridge
+            id="ride-mid"
+            spec={{ seed: 4021, peaks: 18, width: 3000, height: 0.55, base: 0.1, jag: 0.07 }}
+            fill="#6e8b7e"
+            snow={0.16}
+            fit="slice"
+            className="h-full w-full"
+          />
+        </motion.div>
+        <motion.div style={{ x: nearX }} className="absolute bottom-[15%] left-0 h-[26%] w-[300%]">
+          <Ridge
+            id="ride-near"
+            spec={{ seed: 771, peaks: 22, width: 3600, height: 0.46, base: 0.02, jag: 0.1 }}
+            fill="#3c5347"
+            fit="slice"
+            className="h-full w-full"
+          />
+        </motion.div>
+
+        {/* ground and road */}
+        <div className="absolute inset-x-0 bottom-0 h-[15%] bg-[#efe3d0]" />
+        <div className="absolute inset-x-0 bottom-[15%] h-9 border-t border-ice/10 bg-[linear-gradient(180deg,#4a4438,#332e26)]">
+          <div className="road-line absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2" />
+        </div>
+
+        {/* the rider */}
+        <div className="absolute bottom-[15%] left-[22%] z-10 sm:left-[26%]" style={{ translate: "0 7%" }}>
+          <div className="bob">
+            <Bike className="w-[clamp(88px,15vw,168px)] drop-shadow-[0_14px_22px_rgba(0,0,0,0.6)]" />
+          </div>
+          <div className="absolute -bottom-1 left-0 h-2 w-full rounded-full bg-black/50 blur-[6px]" />
+        </div>
 
         <Hud progress={scrollYProgress} />
 
         <div className="pointer-events-none absolute right-4 top-4 z-20 hidden text-right sm:right-8 sm:top-8 sm:block">
-          <div className="num text-[0.55rem] tracking-[0.26em] text-white/50">LEH–MANALI HIGHWAY</div>
-          <div className="num mt-1 text-[0.55rem] tracking-[0.26em] text-white/30">NH 3 · 428 KM</div>
+          <div className="num text-[0.55rem] tracking-[0.26em] text-ice/40">LEH–MANALI HIGHWAY</div>
+          <div className="num mt-1 text-[0.55rem] tracking-[0.26em] text-ice/25">NH 3 · 428 KM</div>
         </div>
 
-        {/* the pass, coming forward */}
-        <motion.div
-          style={{ opacity: callout.opacity, scale: calloutScale }}
-          className="pointer-events-none absolute bottom-[34%] left-4 z-20 w-[min(34rem,88vw)] origin-left sm:left-8"
-        >
-          {pass && (
-            <div key={pass.id} className="callout-in relative -mx-2 -my-2 px-2 py-2">
-              <div className="absolute inset-0 rounded-lg bg-[linear-gradient(100deg,rgba(8,12,18,0.72)_0%,rgba(8,12,18,0.44)_58%,rgba(8,12,18,0.05)_100%)]" />
-              <div className="relative">
-                <div className="num text-[0.62rem] tracking-[0.26em] text-[#ffd9b8]">
-                  PASS {String(passes.indexOf(pass) + 1).padStart(2, "0")} / 04
-                </div>
-                <div className="display mt-1 text-[clamp(1.9rem,6.6vw,3.6rem)] text-white">
-                  {pass.name}
-                </div>
-                <div className="num mt-1 text-[0.78rem] text-white/80">
-                  {pass.altitude.toLocaleString("en-IN")} m · summit
-                </div>
-                <p className="mt-1.5 max-w-xs text-[0.76rem] leading-relaxed text-white/85">
-                  {pass.note}
-                </p>
-              </div>
-            </div>
-          )}
-        </motion.div>
+        <PassCallout
+          pass={callout.index === null ? null : passes[callout.index]}
+          opacity={callout.opacity}
+        />
 
-        {/* the rider */}
-        <div className="absolute bottom-[16%] left-[18%] z-10 sm:left-[24%]">
-          <motion.div style={{ scale: bikeScale, x: bikeX }} className="origin-bottom">
-            <div className="bob">
-              <Bike className="w-[clamp(84px,14vw,158px)] drop-shadow-[0_18px_26px_rgba(0,0,0,0.55)]" />
-            </div>
-          </motion.div>
-        </div>
-
-        {/* ground + altitude ribbon */}
-        <div className="absolute inset-x-0 bottom-0 z-20 h-[16%] bg-[linear-gradient(180deg,rgba(12,18,26,0.0)_0%,rgba(10,15,22,0.72)_38%,rgba(8,12,18,0.94)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 z-20 flex h-[16%] flex-col justify-start px-4 pt-4 sm:px-8">
+        {/* altitude ribbon */}
+        <div className="absolute inset-x-0 bottom-0 z-20 flex h-[15%] flex-col justify-start px-4 pt-3 sm:px-8">
           <div className="relative h-9 shrink-0">
             <svg viewBox="0 0 1000 38" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
-              <path d={profile} stroke="rgba(255,255,255,0.28)" strokeWidth="1" fill="none" vectorEffect="non-scaling-stroke" />
+              <path d={profile} stroke="rgba(43,36,25,0.3)" strokeWidth="1" fill="none" vectorEffect="non-scaling-stroke" />
               <motion.path
                 d={profile}
-                stroke="#ffb27a"
-                strokeWidth="1.8"
+                stroke="#b5522f"
+                strokeWidth="1.6"
                 fill="none"
                 vectorEffect="non-scaling-stroke"
                 style={{ pathLength: scrollYProgress }}
@@ -246,25 +285,22 @@ export function RideScene() {
             </svg>
             <motion.span
               style={{ left: dotX, top: dotY }}
-              className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffb27a] shadow-[0_0_12px_3px_rgba(255,178,122,0.55)]"
+              className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sun shadow-[0_0_10px_2px_rgba(242,176,113,0.5)]"
             />
           </div>
-          <div className="num mt-1 flex justify-between text-[0.5rem] tracking-[0.18em] text-white/45">
+          <div className="num mt-1 flex justify-between text-[0.5rem] tracking-[0.18em] text-ice/35">
             <span>MANALI · 0</span>
             <span>430 · LEH</span>
           </div>
         </div>
 
+        {/* scroll hint */}
         {early && (
-          <div className="pointer-events-none absolute bottom-[24%] left-1/2 z-20 -translate-x-1/2 text-center">
-            <div className="num text-[0.55rem] tracking-[0.3em] text-white/60">SCROLL TO RIDE</div>
-            <div className="mx-auto mt-2 h-7 w-[1px] bg-gradient-to-b from-white/50 to-transparent" />
+          <div className="pointer-events-none absolute bottom-[26%] left-1/2 z-20 -translate-x-1/2 text-center">
+            <div className="num text-[0.55rem] tracking-[0.3em] text-ice/45">SCROLL TO RIDE</div>
+            <div className="mx-auto mt-2 h-7 w-[1px] bg-gradient-to-b from-ice/40 to-transparent" />
           </div>
         )}
-
-        <div className="num pointer-events-none absolute bottom-2 right-4 z-20 text-[0.48rem] tracking-[0.12em] text-white/30 sm:right-8">
-          PHOTOS {creditLine("highway")}
-        </div>
       </div>
     </section>
   );

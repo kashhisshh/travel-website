@@ -54,11 +54,6 @@ body {
   color: rgba(43, 36, 25, 0.55);
 }
 
-.eyebrow.on-photo {
-  color: rgba(255, 255, 255, 0.82);
-  text-shadow: 0 2px 12px rgba(6, 10, 16, 0.75);
-}
-
 .num {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;

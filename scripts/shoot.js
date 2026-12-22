@@ -27,7 +27,7 @@ async function shoot(page, name) {
 
   // ---------- desktop ----------
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-  await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto("http://localhost:3000/", { waitUntil: "networkidle0" });
   await page.addStyleTag({ content: "html{scroll-behavior:auto !important}" });
   await wait(1200);
   await shoot(page, "d-01-hero");
@@ -79,16 +79,8 @@ async function shoot(page, name) {
   await wait(900);
   await shoot(page, "d-08-cta");
 
-  const creditsTop = await page.evaluate(() => {
-    const c = document.querySelector("#credits");
-    return c ? c.getBoundingClientRect().top + window.scrollY : 0;
-  });
-  await page.evaluate((y) => window.scrollTo(0, y - 20), creditsTop);
-  await wait(700);
-  await shoot(page, "d-08b-credits");
-
   // planner 8 days
-  await page.goto("http://localhost:3000/planner?days=8", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto("http://localhost:3000/planner?days=8", { waitUntil: "networkidle0" });
   await page.addStyleTag({ content: "html{scroll-behavior:auto !important}" });
   await wait(1000);
   await shoot(page, "d-09-planner-top");
@@ -103,13 +95,13 @@ async function shoot(page, name) {
   await shoot(page, "d-11-planner-days2");
 
   // planner 6 days
-  await page.goto("http://localhost:3000/planner?days=6", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto("http://localhost:3000/planner?days=6", { waitUntil: "networkidle0" });
   await wait(900);
   await shoot(page, "d-12-planner6");
 
   // ---------- mobile ----------
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto("http://localhost:3000/", { waitUntil: "networkidle0" });
   await page.addStyleTag({ content: "html{scroll-behavior:auto !important}" });
   await wait(1200);
   await shoot(page, "m-01-hero");
@@ -137,7 +129,7 @@ async function shoot(page, name) {
   await wait(900);
   await shoot(page, "m-05-stops");
 
-  await page.goto("http://localhost:3000/planner?days=8", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.goto("http://localhost:3000/planner?days=8", { waitUntil: "networkidle0" });
   await page.addStyleTag({ content: "html{scroll-behavior:auto !important}" });
   await wait(900);
   await shoot(page, "m-06-planner-top");

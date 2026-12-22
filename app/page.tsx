@@ -4,7 +4,6 @@ import { RideScene } from "@/components/RideScene";
 import { Stops } from "@/components/Stops";
 import { passes, ROUTE_LENGTH_KM, googleRouteLink } from "@/lib/route";
 import { RouteMap } from "@/components/RouteMap";
-import { PhotoCredits } from "@/components/PhotoCredits";
 
 export default function Home() {
   return (
@@ -99,8 +98,6 @@ export default function Home() {
         </div>
       </section>
 
-      <PhotoCredits />
-
       <footer className="border-t border-ice/10 bg-ink px-4 py-10 sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -126,8 +123,8 @@ export default function Home() {
               2026. Riding times are estimates, not measurements.
             </p>
             <p className="mt-2">
-              Photographs are from Wikimedia Commons under the licences listed above. The motorcycle
-              and the altitude chart are drawn in SVG for this site.
+              All artwork is SVG drawn for this site. No photographs are used, so there is nothing here
+              borrowed from someone else.
             </p>
           </div>
         </div>
