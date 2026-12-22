@@ -19,55 +19,48 @@ const ALT_MAX = 5400;
 
 type Plate = { slug: string; size: "small" | "card" };
 
-interface Layer {
-  key: string;
-  /** How far this layer travels, relative to the nearest one. */
-  speed: number;
-  /** Height of each plate, in vh. */
-  plateVh: number;
-  tint: string;
-  /** Top to bottom: the far end of the climb first. */
-  plates: Plate[];
-}
+/**
+ * Each flanking mass is a column of whole photographs. The column is taller than
+ * the screen and travels downward as you scroll, so the range you are in exits
+ * at the bottom and the next one comes in from above. Top of the column is Leh,
+ * bottom is Manali, so the climb reads in route order.
+ */
+const LEFT_PLATES: Plate[] = [
+  { slug: "leh", size: "card" },
+  { slug: "upshi", size: "card" },
+  { slug: "tanglang", size: "card" },
+  { slug: "pang", size: "card" },
+  { slug: "sarchu", size: "card" },
+  { slug: "baralacha", size: "card" },
+  { slug: "jispa", size: "card" },
+  { slug: "manali", size: "card" },
+];
 
-const LAYERS: Layer[] = [
-  {
-    key: "far",
-    speed: 0.3,
-    plateVh: 88,
-    tint: "rgba(150, 178, 204, 0.34)",
-    plates: [
-      { slug: "tanglang", size: "small" },
-      { slug: "baralacha", size: "small" },
-      { slug: "manali", size: "small" },
-    ],
-  },
-  {
-    key: "mid",
-    speed: 0.58,
-    plateVh: 100,
-    tint: "rgba(120, 150, 172, 0.18)",
-    plates: [
-      { slug: "more", size: "small" },
-      { slug: "sarchu", size: "small" },
-      { slug: "keylong", size: "small" },
-    ],
-  },
-  {
-    key: "near",
-    speed: 0.92,
-    plateVh: 116,
-    tint: "rgba(40, 58, 72, 0.1)",
-    plates: [
-      { slug: "pang", size: "card" },
-      { slug: "darcha", size: "card" },
-      { slug: "highway", size: "card" },
-    ],
-  },
+const RIGHT_PLATES: Plate[] = [
+  { slug: "highway", size: "card" },
+  { slug: "more", size: "card" },
+  { slug: "gata", size: "card" },
+  { slug: "surajtal", size: "card" },
+  { slug: "darcha", size: "card" },
+  { slug: "keylong", size: "card" },
+  { slug: "sissu", size: "card" },
+  { slug: "atal", size: "card" },
+];
+
+/** The range seen through the corridor between the two near masses. */
+const FAR_PLATES: Plate[] = [
+  { slug: "tanglang", size: "small" },
+  { slug: "pang", size: "small" },
+  { slug: "baralacha", size: "small" },
+  { slug: "sissu", size: "small" },
 ];
 
 const softEdge =
-  "linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 22%, #000 78%, rgba(0,0,0,0) 100%)";
+  "linear-gradient(180deg, rgba(0,0,0,0) 0%, #000 24%, #000 76%, rgba(0,0,0,0) 100%)";
+
+/** Left and right masses fade into the haze at the corridor instead of ending on a line. */
+const CORRIDOR_MASK =
+  "linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.85) 26%, #000 44%, #000 56%, rgba(0,0,0,0.85) 74%, rgba(0,0,0,0) 100%)";
 
 function PlateArt({ plate, tint }: { plate: Plate; tint: string }) {
   return (
@@ -88,38 +81,90 @@ function PlateArt({ plate, tint }: { plate: Plate; tint: string }) {
   );
 }
 
-function PlateLayer({
+function Mass({
+  side,
   progress,
-  layer,
+  plates,
+  plateVh,
+  tint,
+  speed,
+  reduced,
+}: {
+  side: "left" | "right";
+  progress: MotionValue<number>;
+  plates: Plate[];
+  plateVh: number;
+  tint: string;
+  /** Relative rate: the two masses drift against each other so the road reads as winding. */
+  speed: number;
+  reduced: boolean;
+}) {
+  const columnVh = plateVh * plates.length;
+  const travel = columnVh - 100;
+  const y = useTransform(progress, [0, 1], ["0vh", `${travel * speed}vh`]);
+  const x = useTransform(progress, (p) =>
+    `${Math.sin(p * Math.PI * 2.1 + (side === "left" ? 0 : Math.PI)) * 1.6}vw`
+  );
+  return (
+    <div
+      className={`absolute inset-y-0 z-10 w-[58%] overflow-hidden ${
+        side === "left" ? "left-0 mass-mask-l" : "right-0 mass-mask-r"
+      }`}
+    >
+      <motion.div
+        style={reduced ? { height: `${columnVh}vh` } : { height: `${columnVh}vh`, y, x }}
+        className="absolute inset-x-0 bottom-0"
+      >
+        {plates.map((plate, i) => (
+          <div
+            key={plate.slug}
+            className="absolute inset-x-0"
+            style={{
+              top: `calc(${(i * 100) / plates.length}% - ${16 / plates.length}%)`,
+              height: `calc(${132 / plates.length}%)`,
+            }}
+          >
+            <PlateArt plate={plate} tint={tint} />
+          </div>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
+
+function FarRange({
+  progress,
   reduced,
 }: {
   progress: MotionValue<number>;
-  layer: Layer;
   reduced: boolean;
 }) {
-  const layerVh = layer.plateVh * layer.plates.length;
-  const travel = layerVh - 100;
-  const y = useTransform(progress, [0, 1], ["0vh", `${travel}vh`]);
-  const scale = useTransform(progress, [0, 1], [1, 1 + layer.speed * 0.06]);
+  const columnVh = 88 * FAR_PLATES.length;
+  const y = useTransform(progress, [0, 1], ["0vh", `${(columnVh - 100) * 0.3}vh`]);
 
   return (
-    <motion.div
-      style={reduced ? { height: `${layerVh}vh` } : { height: `${layerVh}vh`, y, scale }}
-      className="absolute inset-x-0 bottom-0 origin-bottom"
+    <div
+      className="absolute inset-y-0 left-0 z-0 w-full"
+      style={{ maskImage: CORRIDOR_MASK, WebkitMaskImage: CORRIDOR_MASK }}
     >
-      {layer.plates.map((plate, i) => (
-        <div
-          key={`${layer.key}-${plate.slug}`}
-          className="absolute inset-x-0"
-          style={{
-            top: `calc(${(i * 100) / layer.plates.length}% - ${16 / layer.plates.length}%)`,
-            height: `calc(${132 / layer.plates.length}%)`,
-          }}
-        >
-          <PlateArt plate={plate} tint={layer.tint} />
-        </div>
-      ))}
-    </motion.div>
+      <motion.div
+        style={reduced ? { height: `${columnVh}vh` } : { height: `${columnVh}vh`, y }}
+        className="absolute inset-x-0 bottom-0"
+      >
+        {FAR_PLATES.map((plate, i) => (
+          <div
+            key={plate.slug}
+            className="absolute inset-x-0"
+            style={{
+              top: `calc(${(i * 100) / FAR_PLATES.length}% - ${16 / FAR_PLATES.length}%)`,
+              height: `calc(${132 / FAR_PLATES.length}%)`,
+            }}
+          >
+            <PlateArt plate={plate} tint="rgba(158, 186, 208, 0.34)" />
+          </div>
+        ))}
+      </motion.div>
+    </div>
   );
 }
 
@@ -219,12 +264,34 @@ export function AscentScene() {
         <div className="absolute inset-0 bg-[linear-gradient(180deg,#0c1828_0%,#1d3d59_26%,#5486ac_56%,#a7c4d4_80%,#d6ded7_100%)]" />
         <div className="absolute inset-0 bg-[radial-gradient(120%_60%_at_70%_72%,rgba(255,214,160,0.22)_0%,rgba(255,214,160,0)_62%)]" />
 
-        {LAYERS.map((layer) => (
-          <PlateLayer key={layer.key} progress={scrollYProgress} layer={layer} reduced={reduced} />
-        ))}
+        {/* the range you can see between the two near masses */}
+        <FarRange progress={scrollYProgress} reduced={reduced} />
 
-        {/* the road under the rider */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[22svh]">
+        {/* mountains on the left and on the right, sliding down as you climb */}
+        <Mass
+          side="left"
+          progress={scrollYProgress}
+          plates={LEFT_PLATES}
+          plateVh={92}
+          tint="rgba(30, 48, 62, 0.12)"
+          speed={1}
+          reduced={reduced}
+        />
+        <Mass
+          side="right"
+          progress={scrollYProgress}
+          plates={RIGHT_PLATES}
+          plateVh={92}
+          tint="rgba(52, 44, 34, 0.14)"
+          speed={0.88}
+          reduced={reduced}
+        />
+
+        {/* haze in the corridor, so the road sits in the gap between the masses */}
+        <div className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(90deg,rgba(190,214,232,0)_0%,rgba(190,214,232,0.1)_44%,rgba(214,228,236,0.14)_50%,rgba(190,214,232,0.1)_56%,rgba(190,214,232,0)_100%)] mix-blend-screen" />
+
+        {/* the road between them */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[22svh]">
           <svg viewBox="0 0 1200 200" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
             <defs>
               <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
@@ -246,8 +313,8 @@ export function AscentScene() {
           </svg>
         </div>
 
-        {/* the rider */}
-        <div className="absolute bottom-[12svh] left-[34%] z-20 sm:left-[40%]">
+        {/* the rider, between the masses */}
+        <div className="absolute bottom-[9svh] left-[34%] z-30 sm:left-[38%]">
           <div style={{ transform: "rotate(-4deg)" }}>
             <motion.div style={reduced ? undefined : { rotate: lean, y: bob }} className="origin-bottom">
               <BikeClimb
@@ -259,12 +326,12 @@ export function AscentScene() {
         </div>
 
         {/* depth: keeps the type readable */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[50%] bg-[linear-gradient(180deg,rgba(6,12,20,0.62)_0%,rgba(6,12,20,0.24)_44%,rgba(6,12,20,0.04)_78%,transparent_100%)]" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[24%] bg-[linear-gradient(0deg,rgba(6,10,16,0.86)_0%,rgba(6,10,16,0.3)_58%,transparent_100%)]" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[50%] bg-[linear-gradient(180deg,rgba(6,12,20,0.62)_0%,rgba(6,12,20,0.24)_44%,rgba(6,12,20,0.04)_78%,transparent_100%)]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-[24%] bg-[linear-gradient(0deg,rgba(6,10,16,0.86)_0%,rgba(6,10,16,0.3)_58%,transparent_100%)]" />
 
         <Hud progress={scrollYProgress} />
 
-        <div className="pointer-events-none absolute right-4 top-4 z-20 hidden text-right sm:right-8 sm:top-8 sm:block">
+        <div className="pointer-events-none absolute right-4 top-4 z-30 hidden text-right sm:right-8 sm:top-8 sm:block">
           <div className="num text-[0.55rem] tracking-[0.26em] text-white/55">LEH–MANALI HIGHWAY</div>
           <div className="num mt-1 text-[0.55rem] tracking-[0.26em] text-white/35">NH 3 · 428 KM · 4 PASSES</div>
         </div>
@@ -272,7 +339,7 @@ export function AscentScene() {
         {/* the pass you are crossing */}
         <motion.div
           style={{ opacity: callout.opacity, scale: calloutScale }}
-          className="pointer-events-none absolute bottom-[46%] left-4 z-20 w-[min(30rem,86vw)] origin-left sm:left-8"
+          className="pointer-events-none absolute bottom-[46%] left-4 z-30 w-[min(30rem,86vw)] origin-left sm:left-8"
         >
           {pass && (
             <div key={pass.id} className="callout-in relative -mx-2 -my-2 px-2 py-2">
@@ -292,7 +359,7 @@ export function AscentScene() {
         </motion.div>
 
         {/* altitude ribbon */}
-        <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-3 pt-6 sm:px-8">
+        <div className="absolute inset-x-0 bottom-0 z-30 px-4 pb-3 pt-6 sm:px-8">
           <div className="relative h-9">
             <svg viewBox="0 0 1000 38" preserveAspectRatio="none" className="h-full w-full" aria-hidden="true">
               <path d={profile} stroke="rgba(255,255,255,0.26)" strokeWidth="1" fill="none" vectorEffect="non-scaling-stroke" />
@@ -302,11 +369,11 @@ export function AscentScene() {
                 strokeWidth="1.8"
                 fill="none"
                 vectorEffect="non-scaling-stroke"
-                style={{ pathLength: scrollYProgress }}
+                style={reduced ? undefined : { pathLength: scrollYProgress }}
               />
             </svg>
-            <motion.span
-              style={{ left: dotX, top: dotY }}
+            <motion.div
+              style={reduced ? { left: "0%" } : { left: dotX, top: dotY }}
               className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffb27a] shadow-[0_0_12px_3px_rgba(255,178,122,0.55)]"
             />
           </div>
@@ -316,7 +383,7 @@ export function AscentScene() {
           </div>
         </div>
 
-        <div className="num pointer-events-none absolute bottom-14 right-4 z-20 hidden text-[0.46rem] tracking-[0.12em] text-white/25 sm:right-8 sm:block">
+        <div className="num pointer-events-none absolute bottom-14 right-4 z-30 hidden text-[0.46rem] tracking-[0.12em] text-white/25 sm:right-8 sm:block">
           PHOTOS {creditLine("highway")} AND OTHERS · CREDITS BELOW
         </div>
       </div>

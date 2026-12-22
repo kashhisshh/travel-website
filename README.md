@@ -7,18 +7,16 @@ day-by-day route with real distances, riding times and sleeping altitudes.
 
 Two pages:
 
-- **`/`** — the climb. The scroll scene is photographic and vertical: the road under the rider climbs
-  as you scroll, and three bands of mountain photographs — a far range, a mid range and the near
-  ground — sink past at different rates, so the depth comes from the parallax rather than from drawn
-  shapes. Each photograph dissolves into the next through a soft mask, which is what the haze between
-  ranges is. The rider holds the road with both wheels turning, the HUD counts altitude and
-  kilometres, and each of the four passes arrives as you cross it. The strip along the bottom is the
-  altitude profile of the whole route, with your position on it.
-- **`/`** also carries the whole route on a real map, with every stop marked and the line drawn
-  through them.
-- **`/planner`** — pick 6 to 10 days and get the plan: each day's distance, estimated riding time,
-  highest point, where you sleep and how high that is, plus a Google Maps link for every stop. The
-  plan lives in the URL (`/planner?days=8`), so it can be sent to whoever is coming with you.
+- **`/`** — the climb. The scroll is the climb. Mountains stand on the left and on the right of the
+  frame, a road runs between them, and the rider holds the road in the middle. Scrolling slides both
+  masses downward, so the range you are in leaves at the bottom and the next one arrives from above;
+  the two sides travel at slightly different rates with a little sideways drift, which is what makes
+  the road feel like it winds. The photographs stay whole: each mass is a column of full-bleed plates
+  dissolving into one another through a soft gradient mask, and each mass fades into haze at its inner
+  edge so the corridor between them is distance rather than a seam. The place name, altitude and the
+  four pass cards all follow the climb, so the terrain changes with the location, Manali's green
+  valley at the start and Ladakh's bare brown at the end. The strip along the bottom is the altitude
+  profile of the whole route, with your position on it.
 
 No accounts, no bookings, no backend. Static pages, all data in the repository.
 
