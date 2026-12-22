@@ -7,16 +7,16 @@ day-by-day route with real distances, riding times and sleeping altitudes.
 
 Two pages:
 
-- **`/`** — the climb. The scroll is the climb, and the scene is drawn rather than photographed:
-  mountains stand on the left and on the right, a road runs up the middle of the frame and recedes to
-  a point at the horizon, and the rider holds the road between them. Scrolling slides the ranges
-  downward, so the range you are in leaves at the bottom and the next one arrives from above. Each
-  side has three ranges at three depths — a pale far range, a sage middle, a dark pine near — moving
-  at different rates, with snow on the summits and rock on the faces; every shape is SVG drawn for
-  this site, no traced photographs and no textures. Kilometre markers stand at the road edge every
-  25 km with the distance from Manali on them, coming down the road toward you as you pass. The place
-  name, altitude and the four pass cards all follow the climb, and the strip along the bottom is the
-  altitude profile of the whole route with your position on it.
+- **`/`** — the ride. The scroll scene is photographic: eight real photographs of the highway
+  crossfade through one another, each one drifting and scaling as you pass through it, while the bike
+  holds the road, the HUD counts the kilometres and each of the four passes comes forward with its
+  height and a note. The strip along the bottom is the altitude profile of the whole route, with your
+  position on it.
+- **`/`** also carries the whole route on a real map, with every stop marked and the line drawn
+  through them.
+- **`/planner`** — pick 6 to 10 days and get the plan: each day's distance, estimated riding time,
+  highest point, where you sleep and how high that is, plus a Google Maps link for every stop. The
+  plan lives in the URL (`/planner?days=8`), so it can be sent to whoever is coming with you.
 
 No accounts, no bookings, no backend. Static pages, all data in the repository.
 
@@ -34,9 +34,6 @@ No accounts, no bookings, no backend. Static pages, all data in the repository.
 ![The route on a map](public/preview-map.png)
 
 ## Photographs
-
-The climb scene draws its own mountains in SVG; the photographs are used for the hero and the stop
-cards.
 
 Every photograph on the site is of the place it is labelled as, taken from
 [Wikimedia Commons](https://commons.wikimedia.org/) and used under the licence shown. There is no
@@ -151,13 +148,12 @@ app/
   planner/page.tsx   the planner (client component behind Suspense)
 components/
   Hero.tsx           the opening frame
-  AscentScene.tsx    the climb: drawn ranges, receding road, milestones, HUD, pass cards
-  RangeArt.tsx       the illustrated mountain bands
+  RideScene.tsx      the scroll scene: parallax layers, HUD, pass callouts, altitude ribbon
   Stops.tsx          stop cards with photographs, and the full route table
   PhotoCredits.tsx   the credits section, generated from lib/photo-credits.json
   Planner.tsx        day picker, sleeping-altitude chart, day cards, share link
   Bike.tsx           the motorcycle silhouette
-  BikeClimb.tsx      the rider and the motorcycle, drawn in SVG
+  Ridges.tsx         seeded ridgeline generator, used by the planner
 lib/
   route.ts           every stop, distance and altitude, with helpers
   plans.ts           the 6 to 10 day itineraries, built from route data

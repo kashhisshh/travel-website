@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Hero } from "@/components/Hero";
-import { AscentScene } from "@/components/AscentScene";
+import { RideScene } from "@/components/RideScene";
 import { Stops } from "@/components/Stops";
 import { passes, ROUTE_LENGTH_KM, googleRouteLink } from "@/lib/route";
 import { RouteMap } from "@/components/RouteMap";
@@ -10,7 +10,7 @@ export default function Home() {
   return (
     <main>
       <Hero />
-      <AscentScene />
+      <RideScene />
       <Stops />
 
       {/* the route on a map */}
