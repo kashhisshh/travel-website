@@ -123,8 +123,9 @@ export default function Home() {
               2026. Riding times are estimates, not measurements.
             </p>
             <p className="mt-2">
-              All artwork is SVG drawn for this site. No photographs are used, so there is nothing here
-              borrowed from someone else.
+              The ride scene is drawn in SVG for this site. The stop photographs come from Wikimedia
+              Commons under Creative Commons licences; each is credited under its photograph and listed
+              with its author in the stops section.
             </p>
           </div>
         </div>
